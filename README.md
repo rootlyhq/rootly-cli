@@ -90,6 +90,9 @@ rootly incidents create --title="API degradation" --field="customer_impact=Check
 rootly incidents update <id> --status=mitigated
 rootly incidents update <id> --scheduled-until=2025-06-20T13:00:00Z
 rootly incidents update <id> --field="customer_impact=Checkout restored"
+rootly incidents create --title="Checkout errors" --services=api-gateway,payments --types=customer-impacting
+rootly incidents update INC-123 --services=api-gateway --teams=platform
+rootly incidents update INC-123 --types=                # Clears the incident types
 rootly incidents delete <id>
 
 # Alerts
@@ -100,6 +103,11 @@ rootly alerts ack <id>
 rootly alerts resolve <id>
 rootly alerts escalate <id>
 rootly alerts escalate <id> --escalation-policy=<uuid> --level=2
+rootly alerts escalate <id> --team=platform              # Page a team on the alert
+
+# Page a team for an incident (links the page to the incident)
+rootly incidents escalate INC-123 --team=platform
+rootly incidents escalate INC-123 --team=platform --escalation-policy=<uuid> --note="Database is down"
 
 # Services
 rootly services list
@@ -161,15 +169,41 @@ rootly incidents create --title="Release" \
   --field="regions=EU West"
 ```
 
+### Incident Associations
+
+`incidents create` and `incidents update` can link an incident to other Rootly records. Each flag takes comma-separated slugs or IDs, like `rootly pulse create --services`:
+
+| Flag | Links | API attribute |
+|------|-------|---------------|
+| `--services` | Services | `service_ids` |
+| `--types` | Incident types | `incident_type_ids` |
+| `--functionalities` | Functionalities | `functionality_ids` |
+| `--environments` | Environments | `environment_ids` |
+| `--teams` | Teams | `group_ids` |
+| `--causes` | Causes | `cause_ids` |
+
+On `update`, only the flags you pass are sent. Each one replaces the incident's current list, and an empty value (`--services=`) clears it. `update` accepts a sequential ID such as `INC-123` as well as a UUID or slug.
+
+```bash
+rootly incidents create --title="Checkout errors" --services=api-gateway,payments --types=customer-impacting
+rootly incidents update INC-123 --services=api-gateway --teams=platform
+```
+
 ### Status-Page Templates and Maintenance Statuses
 
 List a status page's templates with `rootly status-pages templates list --status-page=<id>`. The command supports `--page`, `--page-size`, and the standard `--format` output flag.
 
 `status-pages events create` and `status-pages events update` accept incident statuses `investigating`, `identified`, `monitoring`, and `resolved`, plus scheduled-maintenance statuses `scheduled`, `in_progress`, and `completed`. For `status-pages events resolve`, `--status` defaults to `resolved`; use `--status=completed` to complete scheduled maintenance.
 
-### Alert Escalation
+Resolving an incident does not resolve its status-page events. After `incidents update`, `incidents create` or `alerts resolve --resolve-incidents` leaves an incident resolved, the CLI warns on stderr about any events still open and prints the `rootly status-pages events resolve <event-id>` command to run. The check is best-effort and never changes the command's output or exit code.
+
+### Escalation
 
 `rootly alerts escalate <alert-id>` escalates an alert using its current policy. Optionally pass `--escalation-policy=<uuid>` and/or `--level=<n>` to select a policy or escalation level; levels must be at least 1. The API's error title is shown when escalation cannot proceed.
+
+Pass `--team=<slug-or-id>` instead to page a team on the existing alert. `--team` cannot be combined with `--level`; `--escalation-policy` adds that policy as an extra paging target.
+
+`rootly incidents escalate <incident-id> --team=<slug-or-id>` pages a team for an incident. The incident can be a UUID, slug, or sequential ID such as `INC-123`. It creates an alert that pages the team and links it to the incident. Optional `--escalation-policy=<uuid>` pages that policy as well, and `--note=<text>` is sent to the responders as the alert description. If the team was paged but linking the alert failed, the error prints the alert ID; retry only the link with `--link-alert=<alert-id>` so the team is not paged twice. Alerts already linked to the incident are kept. An unknown team or incident gives a clear error, and the API's error title is shown otherwise. Paging requires Rootly alerting to be enabled for the organization.
 
 ### Pulse Flags
 
@@ -232,7 +266,7 @@ rootly incidents list --sort=-created_at
 
 | Command | Subcommands | Aliases |
 |---------|-------------|---------|
-| `rootly incidents` | `list`, `get`, `create`, `update`, `delete` | `incident`, `inc` |
+| `rootly incidents` | `list`, `get`, `create`, `update`, `delete`, `escalate` | `incident`, `inc` |
 | `rootly alerts` | `list`, `get`, `create`, `update`, `ack`, `resolve`, `escalate` | `alert`, `alr` |
 | `rootly form-fields` | `list` | |
 | `rootly services` | `list`, `get`, `create`, `update`, `delete` | `service`, `svc` |
