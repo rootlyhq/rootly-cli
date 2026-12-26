@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"os"
+	"strings"
 	"time"
 
 	"golang.org/x/oauth2"
@@ -128,4 +129,17 @@ func TokenDataFromOAuth2(tok *oauth2.Token) *TokenData {
 		ExpiresAt:    tok.Expiry,
 		TokenType:    tok.TokenType,
 	}
+}
+
+// IsReadOnly reports whether the scopes granted with the token allow no changes.
+// It returns false when the token response did not include any scopes.
+func IsReadOnly(tok *oauth2.Token) bool {
+	granted, _ := tok.Extra("scope").(string)
+	scopes := strings.Fields(granted)
+	for _, scope := range scopes {
+		if scope == "all" || strings.HasSuffix(scope, ".all") || strings.HasSuffix(scope, ":write") {
+			return false
+		}
+	}
+	return len(scopes) > 0
 }
