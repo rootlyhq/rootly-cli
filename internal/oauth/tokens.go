@@ -113,12 +113,13 @@ func IsExpired(t *TokenData) bool {
 
 // ToOAuth2Token converts stored token data to an oauth2.Token.
 func ToOAuth2Token(t *TokenData) *oauth2.Token {
-	return &oauth2.Token{
+	tok := &oauth2.Token{
 		AccessToken:  t.AccessToken,
 		RefreshToken: t.RefreshToken,
 		TokenType:    t.TokenType,
 		Expiry:       t.ExpiresAt,
 	}
+	return tok.WithExtra(map[string]any{"scope": t.Scope})
 }
 
 // TokenDataFromOAuth2 converts an oauth2.Token to TokenData for storage.
@@ -128,18 +129,23 @@ func TokenDataFromOAuth2(tok *oauth2.Token) *TokenData {
 		RefreshToken: tok.RefreshToken,
 		ExpiresAt:    tok.Expiry,
 		TokenType:    tok.TokenType,
+		Scope:        grantedScope(tok),
 	}
 }
 
 // IsReadOnly reports whether the scopes granted with the token allow no changes.
 // It returns false when the token response did not include any scopes.
 func IsReadOnly(tok *oauth2.Token) bool {
-	granted, _ := tok.Extra("scope").(string)
-	scopes := strings.Fields(granted)
+	scopes := strings.Fields(grantedScope(tok))
 	for _, scope := range scopes {
 		if scope == "all" || strings.HasSuffix(scope, ".all") || strings.HasSuffix(scope, ":write") {
 			return false
 		}
 	}
 	return len(scopes) > 0
+}
+
+func grantedScope(tok *oauth2.Token) string {
+	scope, _ := tok.Extra("scope").(string)
+	return scope
 }
