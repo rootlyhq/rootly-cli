@@ -67,6 +67,11 @@ func registerAndCache(ctx context.Context, authBaseURL string, cmd *cobra.Comman
 // httpClientWithTimeout is used for pre-flight checks (HEAD) and registration.
 var httpClientWithTimeout = &http.Client{Timeout: 10 * time.Second}
 
+const readOnlyNotice = `
+This login is read-only, so commands that change data in Rootly will fail.
+To allow changes, run "rootly login" again and select write permissions on the authorization page.
+`
+
 func runLogin(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 
@@ -106,6 +111,9 @@ func runLogin(cmd *cobra.Command, args []string) error {
 	}
 
 	_, _ = fmt.Fprintf(cmd.OutOrStderr(), "Login successful! Tokens saved.\n")
+	if xoauth.IsReadOnly(tok) {
+		_, _ = fmt.Fprint(cmd.OutOrStderr(), readOnlyNotice)
+	}
 	return nil
 }
 
