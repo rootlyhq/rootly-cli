@@ -172,12 +172,16 @@ func DeriveAuthBaseURL(apiHost string) string {
 	return scheme + host
 }
 
-// TokenSourceFromStored creates a token source that auto-refreshes using stored tokens.
-func TokenSourceFromStored(cfg *oauth2.Config) (oauth2.TokenSource, error) {
+// tokenSourceFromStored refreshes and persists the stored login.
+func tokenSourceFromStored(cfg *oauth2.Config) (*persistingTokenSource, error) {
 	stored, err := LoadTokens()
 	if err != nil {
 		return nil, err
 	}
 	tok := ToOAuth2Token(stored)
-	return cfg.TokenSource(context.Background(), tok), nil
+	return &persistingTokenSource{
+		base:            cfg.TokenSource(context.Background(), tok),
+		lastAccessToken: stored.AccessToken,
+		scope:           stored.Scope,
+	}, nil
 }

@@ -101,6 +101,7 @@ func TestNewHTTPClient_RefreshesExpiredToken(t *testing.T) {
 	tokens := &TokenData{
 		AccessToken:  "expired-token",
 		RefreshToken: "valid-refresh",
+		Scope:        "ir.incidents:read",
 		ExpiresAt:    time.Now().Add(-1 * time.Hour),
 		TokenType:    "Bearer",
 	}
@@ -139,8 +140,59 @@ func TestNewHTTPClient_RefreshesExpiredToken(t *testing.T) {
 
 	// Verify refreshed tokens were persisted
 	saved, _ := LoadTokens()
+	if saved.Scope != tokens.Scope {
+		t.Errorf("scope after refresh = %q, want %q", saved.Scope, tokens.Scope)
+	}
 	if saved.AccessToken != "fresh-token" {
 		t.Errorf("saved AccessToken = %q", saved.AccessToken)
+	}
+}
+
+func TestNewHTTPClient_UsesScopeReturnedByRefresh(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if err := SaveTokens(&TokenData{
+		AccessToken:  "expired",
+		RefreshToken: "refresh",
+		ExpiresAt:    time.Now().Add(-time.Hour),
+		Scope:        "ir.incidents:write",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/token" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"access_token":"fresh","token_type":"Bearer","scope":"ir.incidents:read"}`))
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer server.Close()
+
+	cfg := &oauth2.Config{Endpoint: oauth2.Endpoint{TokenURL: server.URL + "/token"}}
+	client, err := NewHTTPClient(cfg, http.DefaultTransport, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPatch, server.URL, http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Do(req)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+	if !errors.Is(err, ErrReadOnlyLogin) {
+		t.Fatalf("expected read-only error after refresh, got %v", err)
+	}
+	saved, err := LoadTokens()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Scope != "ir.incidents:read" {
+		t.Errorf("unexpected refreshed scope %q", saved.Scope)
 	}
 }
 

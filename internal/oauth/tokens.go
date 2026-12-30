@@ -136,7 +136,11 @@ func TokenDataFromOAuth2(tok *oauth2.Token) *TokenData {
 // IsReadOnly reports whether the scopes granted with the token allow no changes.
 // It returns false when the token response did not include any scopes.
 func IsReadOnly(tok *oauth2.Token) bool {
-	scopes := strings.Fields(grantedScope(tok))
+	return isReadOnlyScope(grantedScope(tok))
+}
+
+func isReadOnlyScope(scope string) bool {
+	scopes := strings.Fields(scope)
 	for _, scope := range scopes {
 		if scope == "all" || strings.HasSuffix(scope, ".all") || strings.HasSuffix(scope, ":write") {
 			return false
