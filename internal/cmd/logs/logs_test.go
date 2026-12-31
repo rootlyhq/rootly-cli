@@ -60,6 +60,7 @@ func run(t *testing.T, ctx context.Context, status int, body string, settings ma
 func runIn(t *testing.T, home string, ctx context.Context, status int, body string, settings map[string]any, args ...string) result {
 	t.Helper()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	var got result
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/users/me" {

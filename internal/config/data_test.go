@@ -9,6 +9,7 @@ import (
 func TestData(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	value := map[string]string{"kept": "yes"}
 	if err := ReadData("x.yaml", &value); err != nil || value["kept"] != "yes" {
 		t.Errorf("a missing file: %v, %v", value, err)
@@ -31,6 +32,7 @@ func TestData(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", file)
+	t.Setenv("USERPROFILE", file)
 	if WriteData("x.yaml", value) == nil {
 		t.Error("wrote below a file")
 	}

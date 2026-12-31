@@ -59,7 +59,9 @@ func TestText(t *testing.T) {
 }
 
 func TestSavedQueries(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	if err := Save("errors", "severity:error"); err != nil {
 		t.Fatal(err)
 	}

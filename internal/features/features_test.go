@@ -11,7 +11,9 @@ import (
 )
 
 func TestRefresh(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	fake := &fakeapi.Server{Token: "token"}
 	server := httptest.NewServer(fake)
 	defer server.Close()
