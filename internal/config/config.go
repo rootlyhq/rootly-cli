@@ -26,7 +26,15 @@ type Config struct {
 	OAuth    *OAuthData `yaml:"oauth,omitempty"`
 	ClientID string     `yaml:"client_id,omitempty"`   // Dynamically registered OAuth client ID
 	Scopes   []string   `yaml:"scopes,omitempty,flow"` // Granted OAuth scopes from registration
+	Logs     *LogsData  `yaml:"logs,omitempty"`        // Defaults for "rootly logs tail"
 	Debug    bool       `yaml:"-"`                     // Runtime only, not persisted
+}
+
+// LogsData holds the user's defaults for following logs. Durations use Go syntax, such as "5m".
+type LogsData struct {
+	Since    string `yaml:"since,omitempty"`
+	Interval string `yaml:"interval,omitempty"`
+	Buffer   int    `yaml:"buffer,omitempty"`
 }
 
 // OAuthData holds OAuth2 token data within the config file.
