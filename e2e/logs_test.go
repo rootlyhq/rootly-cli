@@ -111,7 +111,7 @@ func TestErrorsExitWithOne(t *testing.T) {
 	for _, name := range []string{"list", "counts", "patterns", "tail"} {
 		_, stderr, err := run(t, host, "logs", name)
 		var exit *exec.ExitError
-		if !errors.As(err, &exit) || exit.ExitCode() != 1 || !strings.Contains(stderr, "Contact support@rootly.com for early access") {
+		if !errors.As(err, &exit) || exit.ExitCode() != 1 || !strings.Contains(stderr, "contact support@rootly.com for early access") {
 			t.Errorf("%s: err %v, stderr %s", name, err, stderr)
 		}
 	}
