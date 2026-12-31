@@ -24,7 +24,8 @@ func (e *APIError) Error() string {
 	case "insufficient_scope":
 		return e.Message + " Run 'rootly login' again to grant it, or set ROOTLY_API_KEY."
 	case "observability_unavailable":
-		return "Rootly Observability is not enabled for your team yet. Contact support@rootly.com for early access."
+		return "Observability logs are not available for your team yet. If Observability was just enabled, create an ingestion key and " +
+			"try again in a few minutes. Otherwise, contact support@rootly.com for early access."
 	default:
 		return e.Message
 	}

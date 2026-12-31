@@ -214,7 +214,7 @@ func (m *Model) body() []string {
 	}
 	if detailWidth > 0 {
 		lines := m.detailLines(detailWidth - 4)
-		scroll := min(m.detailScroll, max(len(lines)-(height-2), 0))
+		scroll := min(m.detailScroll, m.maxDetailScroll(len(lines)))
 		details = panel("Details", indent(lines[scroll:]), detailWidth, height, purple)
 	}
 	if list == nil {
@@ -464,9 +464,12 @@ func (m *Model) messageLines(message string, width int) []string {
 	return lines
 }
 
-// scrollToSelection keeps the selected row on screen.
+// scrollToSelection keeps the selected row on screen, and the details from scrolling past their end.
 func (m *Model) scrollToSelection() {
-	listWidth, _ := m.columns()
+	listWidth, detailWidth := m.columns()
+	if detailWidth > 0 {
+		m.detailScroll = min(m.detailScroll, m.maxDetailScroll(len(m.detailLines(detailWidth-4))))
+	}
 	if listWidth == 0 {
 		return
 	}
@@ -495,6 +498,10 @@ func (m *Model) scrollToSelection() {
 // listHeight is the space for rows inside the panel border and below the column titles.
 func (m *Model) listHeight() int {
 	return max(m.bodyHeight()-3, 1)
+}
+
+func (m *Model) maxDetailScroll(lines int) int {
+	return max(lines-(m.bodyHeight()-2), 0)
 }
 
 func (m *Model) pageStep() int {

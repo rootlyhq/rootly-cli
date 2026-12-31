@@ -348,6 +348,23 @@ func TestDetails(t *testing.T) {
 	assertShows(t, m, "SERVICE")
 }
 
+func TestDetailsStopScrollingAtTheEnd(t *testing.T) {
+	log := entry(1)
+	log.Body = strings.Repeat("long ", 500)
+	m := newTestModel(t, &fakeClient{}, "")
+	load(m, log)
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 15})
+	press(m, "enter")
+	for range 200 {
+		press(m, "J")
+	}
+	end, atEnd := m.detailScroll, screen(m)
+	press(m, "K")
+	if end == 0 || m.detailScroll != end-1 || screen(m) == atEnd {
+		t.Errorf("scrolled to %d, then %d", end, m.detailScroll)
+	}
+}
+
 func TestLogTextCannotControlTheTerminal(t *testing.T) {
 	log := entry(1)
 	log.Body = "evil \x1b]0;title\x07\x1b[2Jtext\u202e"
