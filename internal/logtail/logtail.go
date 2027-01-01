@@ -92,7 +92,6 @@ func (p *Poller) Poll(ctx context.Context) (Batch, error) {
 		if err != nil {
 			return Batch{}, err
 		}
-		freshOnPage := 0
 		for _, entry := range result.Entries {
 			returned = append(returned, entry.ID)
 			if _, known := p.seen[entry.ID]; known {
@@ -103,15 +102,15 @@ func (p *Poller) Poll(ctx context.Context) (Batch, error) {
 				continue
 			}
 			fresh[entry.ID] = true
-			freshOnPage++
 			batch.Entries = append(batch.Entries, entry)
 		}
-		if freshOnPage == 0 || result.NextCursor == "" {
+		// Logs can arrive late, so a page of known logs may still hide new ones behind it.
+		if result.NextCursor == "" {
 			batch.Missed = capped
 			break
 		}
 		if page == p.pages {
-			batch.Missed = !first && !reachedKnown
+			batch.Missed = capped || !first && !reachedKnown
 			break
 		}
 		query.Cursor = result.NextCursor

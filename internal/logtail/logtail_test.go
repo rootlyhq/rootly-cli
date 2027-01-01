@@ -96,6 +96,16 @@ func TestPollThatReachesKnownLogsMissesNothing(t *testing.T) {
 	}
 }
 
+func TestPollFindsLateLogsBehindKnownOnes(t *testing.T) {
+	f := &fakeFetcher{pages: []*api.LogsResult{page("1", "d", "c"), page("", "a")}}
+	p, _ := newTestPoller(f)
+	poll(t, p)
+	f.pages = []*api.LogsResult{page("1", "d", "c"), page("", "b", "a")}
+	if ids, missed := poll(t, p); !slices.Equal(ids, []string{"b"}) || missed {
+		t.Errorf("got %v missed=%v", ids, missed)
+	}
+}
+
 func TestFirstPollDoesNotReportOlderLogsAsMissed(t *testing.T) {
 	f := &fakeFetcher{pages: []*api.LogsResult{page("1", "c"), page("2", "b"), page("3", "a")}}
 	p, _ := newTestPoller(f)
