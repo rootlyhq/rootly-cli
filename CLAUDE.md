@@ -1,6 +1,6 @@
 # Rootly CLI
 
-A command-line interface for managing Rootly incidents, alerts, services, teams, and on-call schedules.
+A command-line interface for managing Rootly incidents, alerts, services, teams, on-call schedules, and Observability logs.
 
 ## Tech Stack
 
@@ -14,6 +14,7 @@ A command-line interface for managing Rootly incidents, alerts, services, teams,
 
 ```
 cmd/rootly/main.go           # CLI entry point
+e2e/                         # Runs the built binary against internal/fakeapi
 internal/
   api/
     client.go                # Rootly API wrapper (stateless CLI methods)
@@ -27,7 +28,16 @@ internal/
     services/                # Services CRUD subcommands
     teams/                   # Teams CRUD subcommands
     oncall/                  # On-call read-only subcommands (list, shifts, who)
+    logs/                    # Observability logs (tail, list, counts, patterns, queries)
     *_register.go            # Wire subcommands to rootCmd
+  browser/                   # Open a URL in the default browser
+  clipboard/                 # Copy text to the clipboard
+  features/                  # Which optional products the user has; hides the commands of the others
+  logquery/                  # Build and edit log queries, saved queries (@name)
+  logtail/                   # Follow logs by polling (dedupe, paging, backoff)
+  termtext/                  # Make untrusted text safe to print
+  tui/logs/                  # Interactive view of `rootly logs tail` (Bubble Tea v2)
+  fakeapi/                   # In-memory Observability API for tests
   config/config.go           # Config management (~/.rootly-cli/config.yaml)
   printer/
     printer.go               # Printer factory (table/json/yaml/markdown) with TTY detection
@@ -48,7 +58,7 @@ make check      # Format, lint, and test
 
 ## Test coverage
 
-- CI fails when total statement coverage drops below `COVERAGE_MIN` in the Makefile (currently 80%). Check locally with `make coverage && make coverage-check`.
+- CI fails when total statement coverage drops below `COVERAGE_MIN` in the Makefile (currently 85%). Check locally with `make coverage && make coverage-check`.
 - Each new package needs at least 80% statement coverage. Test behaviour and error paths, not just lines.
 - When total coverage rises, raise `COVERAGE_MIN` to the new whole-number floor in the same PR. Only lower it with a maintainer's approval.
 

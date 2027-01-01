@@ -7,15 +7,16 @@ import (
 	"html"
 	"net"
 	"net/http"
-	"os/exec"
-	"runtime"
 	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"golang.org/x/oauth2"
 
+	"github.com/rootlyhq/rootly-cli/internal/api"
+	"github.com/rootlyhq/rootly-cli/internal/browser"
 	"github.com/rootlyhq/rootly-cli/internal/config"
+	"github.com/rootlyhq/rootly-cli/internal/features"
 	xoauth "github.com/rootlyhq/rootly-cli/internal/oauth"
 )
 
@@ -104,9 +105,18 @@ func runLogin(cmd *cobra.Command, args []string) error {
 	if err := xoauth.SaveOAuth2Token(tok); err != nil {
 		return fmt.Errorf("failed to save tokens: %w", err)
 	}
+	refreshFeatures(ctx, apiHost)
 
 	_, _ = fmt.Fprintf(cmd.OutOrStderr(), "Login successful! Tokens saved.\n")
 	return nil
+}
+
+// refreshFeatures finds out which optional commands to show. A failure does not fail the login.
+func refreshFeatures(ctx context.Context, apiHost string) {
+	features.Forget()
+	if client, err := api.NewClient(&config.Config{Endpoint: apiHost}); err == nil {
+		features.Refresh(ctx, client)
+	}
 }
 
 // errAuthorize404 is returned when the authorize endpoint returns 404.
@@ -186,7 +196,7 @@ func doOAuthFlow(ctx context.Context, cmd *cobra.Command, authBaseURL, clientID 
 	_, _ = fmt.Fprintf(cmd.OutOrStderr(), "Opening browser for authentication...\n")
 	_, _ = fmt.Fprintf(cmd.OutOrStderr(), "If the browser doesn't open, visit:\n%s\n\n", authURL)
 
-	if err := openBrowser(ctx, authURL); err != nil {
+	if err := browser.Open(ctx, authURL); err != nil {
 		_, _ = fmt.Fprintf(cmd.OutOrStderr(), "Failed to open browser: %v\n", err)
 	}
 
@@ -209,17 +219,4 @@ func doOAuthFlow(ctx context.Context, cmd *cobra.Command, authBaseURL, clientID 
 	}
 
 	return tok, nil
-}
-
-func openBrowser(ctx context.Context, url string) error {
-	switch runtime.GOOS {
-	case "darwin":
-		return exec.CommandContext(ctx, "open", url).Start()
-	case "linux":
-		return exec.CommandContext(ctx, "xdg-open", url).Start()
-	case "windows":
-		return exec.CommandContext(ctx, "rundll32", "url.dll,FileProtocolHandler", url).Start()
-	default:
-		return fmt.Errorf("unsupported platform")
-	}
 }

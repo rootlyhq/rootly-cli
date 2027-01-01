@@ -2,7 +2,7 @@
   <img src="rootly-cli-logo.png" alt="Rootly CLI" />
 </p>
 
-A command-line interface for managing Rootly incidents, alerts, services, teams, on-call schedules, and pulses from the terminal.
+A command-line interface for managing Rootly incidents, alerts, services, teams, on-call schedules, pulses, and Observability logs from the terminal.
 
 > **Note**: This is the successor to [`rootlyhq/cli`](https://github.com/rootlyhq/cli) (now archived). All pulse functionality from the original CLI is included here.
 
@@ -15,6 +15,7 @@ A command-line interface for managing Rootly incidents, alerts, services, teams,
 - Full CRUD for incidents, alerts, services, and teams
 - Pulse tracking (`rootly pulse create`, `rootly pulse run`)
 - On-call schedule queries (list schedules, view shifts, who's on-call)
+- Observability logs: live tail in an interactive view, search, counts, and patterns (`rootly logs`)
 - Alert action shortcuts (`rootly alerts ack`, `rootly alerts resolve`, `rootly alerts escalate`)
 - Custom incident form fields (`rootly form-fields list`, `incidents create/update --field`)
 - Status-page templates and scheduled-maintenance events
@@ -153,7 +154,77 @@ rootly pulse create "Deploy v1.2.3" --source=ci -r "commit=abc123,pr=456"
 rootly pulse run -- make deploy
 rootly pulse run --summary="Deploy to prod" -- make deploy
 rootly pulse run -s api-gateway -l "env=prod" -- make deploy
+
+# Observability logs
+rootly logs tail                                         # Follow logs in an interactive view
+rootly logs tail 'service:api severity:(error OR fatal)'
+rootly logs list timeout --service=api --from=6h         # Search logs, newest first
+rootly logs counts --severity=error --group-by=service   # Count logs by a field
+rootly logs patterns --flagged                           # New, spiking or failing groups of logs
 ```
+
+### Observability Logs
+
+`rootly logs` reads the logs stored in Rootly Observability, which is in early access. Contact support@rootly.com to get it for your team. `rootly --help` lists the command once you have access: the CLI checks when you log in and when you run a logs command.
+
+You need permission to read logs, and either `rootly login` or a personal or Global API key. If you logged in before log access existed, run `rootly login` again.
+
+Queries use the syntax of the Logs page in Rootly. Quote them so that the shell leaves them alone. `--service`, `--severity` and `--index` add to the query.
+
+| Query | Matches |
+|-------|---------|
+| `service:api severity:error` | Both filters |
+| `severity:(error OR fatal)` | Either value |
+| `@http.status_code:502` | A log attribute |
+| `service:pay*` | A prefix |
+| `"connection refused" -service:cron` | A phrase, without one service |
+
+`--from` and `--to` accept `30m`, `6h`, `2d` or an ISO 8601 time. The default is the last hour. A range can cover 7 days, or 24 hours when the query has only text that cannot use an index.
+
+Save the queries that you use often, and put `@name` where the query goes:
+
+```bash
+rootly logs queries save prod-errors 'index:production severity:(error OR fatal)'
+rootly logs tail @prod-errors
+rootly logs list @prod-errors timeout --from=6h
+```
+
+`rootly logs tail` opens an interactive view in a terminal:
+
+| Key | Action |
+|-----|--------|
+| `Space` | Pause or resume; new logs wait in a buffer while paused |
+| `Tab` | Switch between logs, patterns and counts |
+| `[` / `]` | Shorter or longer time range: 5m, 15m, 1h, 4h, 24h |
+| `/` | Edit the query; `@name` inserts a saved query |
+| `f`, `e`, `x` | Add a filter, edit the last one, remove the last one |
+| `c` | Clear the query |
+| `s` / `l` / `t` | Keep only the service, level or trace of the selected row |
+| `S` / `L` / `T` | Exclude the service, level or trace of the selected row |
+| `j` / `k`, `g` / `G` | Move the selection, go to the first or last row; moving past the last log loads older ones |
+| `Enter` | Show or hide the details; `J` / `K` scroll them. On counts, show the logs of that value |
+| `y` / `Y` / `u` | Copy the message, the trace ID or the web link |
+| `d` | Show the logs of the selected pattern |
+| `b` | Count by service, level or index |
+| `w` | Wrap long messages |
+| `o` | Open the selection in Rootly |
+| `r`, `?`, `q` | Refresh, help, quit |
+
+When the output is piped, or with `--plain`, it prints one log per line. `--format=json` prints one JSON object per line:
+
+```bash
+rootly logs tail --severity=error --format=json | jq -r .attributes.body
+```
+
+Flags, environment variables and `~/.rootly-cli/config.yaml` set the defaults, in that order of precedence:
+
+| Flag | Env Var | Config key | Default |
+|------|---------|------------|---------|
+| `--since` | `ROOTLY_LOGS_SINCE` | `logs.since` | `15m` |
+| `--interval` | `ROOTLY_LOGS_INTERVAL` | `logs.interval` | `4s` |
+| `--buffer` | `ROOTLY_LOGS_BUFFER` | `logs.buffer` | `2000` |
+
+Rootly allows 60 Observability requests per minute for each token, and returns up to 50 logs per request, or fewer when the logs are large. With the default interval, a tail shows about 100 to 150 new logs every 4 seconds. It tells you when it had to skip some; add a filter to see them all.
 
 ### Incident Maintenance and Form Fields
 
@@ -273,6 +344,7 @@ rootly incidents list --sort=-created_at
 | `rootly teams` | `list`, `get`, `create`, `update`, `delete` | `team` |
 | `rootly oncall` | `schedules`, `shifts`, `who` | `on-call` |
 | `rootly pulse` | `create`, `run` | `pulses` |
+| `rootly logs` | `tail`, `list`, `counts`, `patterns`, `queries` | `log` |
 | `rootly status-pages` | `list`, `templates list`, `events list`, `events create`, `events update`, `events resolve` | `status-page` |
 | `rootly completion` | `bash`, `zsh`, `fish`, `powershell` | |
 | `rootly version` | | |
